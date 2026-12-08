@@ -630,85 +630,6 @@ export async function resumeBackendSimulationMovement(vehicleId, token = null) {
   return handleResponse(response);
 }
 
-export async function getMultiVehicleLocations(token = null) {
-  const authHeaders = token ? { Authorization: "Bearer " + token } : {};
-  const response = await fetch(API_BASE_URL + "/multi-vehicle/locations", {
-    method: "GET",
-    headers: getAuthHeaders(authHeaders),
-  });
-  return handleResponse(response);
-}
-
-export async function planMultiVehicleJourney(payload, token = null) {
-  const authHeaders = token ? { Authorization: "Bearer " + token } : {};
-  const response = await fetch(API_BASE_URL + "/multi-vehicle/plan", {
-    method: "POST",
-    headers: getAuthHeaders({ "Content-Type": "application/json", ...authHeaders }),
-    body: JSON.stringify(payload),
-  });
-  return handleResponse(response);
-}
-
-export async function startMultiVehicleSimulations(payload, token = null) {
-  const authHeaders = token ? { Authorization: "Bearer " + token } : {};
-  const response = await fetch(API_BASE_URL + "/multi-vehicle/simulate/start", {
-    method: "POST",
-    headers: getAuthHeaders({ "Content-Type": "application/json", ...authHeaders }),
-    body: JSON.stringify(payload),
-  });
-  return handleResponse(response);
-}
-
-export async function pauseMultiVehicleSimulations(payload = {}, token = null) {
-  const authHeaders = token ? { Authorization: "Bearer " + token } : {};
-  const response = await fetch(API_BASE_URL + "/multi-vehicle/simulate/pause", {
-    method: "POST",
-    headers: getAuthHeaders({ "Content-Type": "application/json", ...authHeaders }),
-    body: JSON.stringify(payload),
-  });
-  return handleResponse(response);
-}
-
-export async function resumeMultiVehicleSimulations(payload = {}, token = null) {
-  const authHeaders = token ? { Authorization: "Bearer " + token } : {};
-  const response = await fetch(API_BASE_URL + "/multi-vehicle/simulate/resume", {
-    method: "POST",
-    headers: getAuthHeaders({ "Content-Type": "application/json", ...authHeaders }),
-    body: JSON.stringify(payload),
-  });
-  return handleResponse(response);
-}
-
-export async function stopMultiVehicleSimulations(payload = {}, token = null) {
-  const authHeaders = token ? { Authorization: "Bearer " + token } : {};
-  const response = await fetch(API_BASE_URL + "/multi-vehicle/simulate/stop", {
-    method: "POST",
-    headers: getAuthHeaders({ "Content-Type": "application/json", ...authHeaders }),
-    body: JSON.stringify(payload),
-  });
-  return handleResponse(response);
-}
-
-export async function resetMultiVehicleSimulations(payload = {}, token = null) {
-  const authHeaders = token ? { Authorization: "Bearer " + token } : {};
-  const response = await fetch(API_BASE_URL + "/multi-vehicle/simulate/reset", {
-    method: "POST",
-    headers: getAuthHeaders({ "Content-Type": "application/json", ...authHeaders }),
-    body: JSON.stringify(payload),
-  });
-  return handleResponse(response);
-}
-
-export async function setMultiVehicleSpeed(payload = {}, token = null) {
-  const authHeaders = token ? { Authorization: "Bearer " + token } : {};
-  const response = await fetch(API_BASE_URL + "/multi-vehicle/simulate/speed", {
-    method: "POST",
-    headers: getAuthHeaders({ "Content-Type": "application/json", ...authHeaders }),
-    body: JSON.stringify(payload),
-  });
-  return handleResponse(response);
-}
-
 export default {
   checkHealth,
   runOptimization,
@@ -746,12 +667,4 @@ export default {
   stopBackendSimulation,
   pauseBackendSimulation,
   resumeBackendSimulationMovement,
-  getMultiVehicleLocations,
-  planMultiVehicleJourney,
-  startMultiVehicleSimulations,
-  pauseMultiVehicleSimulations,
-  resumeMultiVehicleSimulations,
-  stopMultiVehicleSimulations,
-  resetMultiVehicleSimulations,
-  setMultiVehicleSpeed,
 };

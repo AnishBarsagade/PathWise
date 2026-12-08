@@ -19,7 +19,6 @@ import Fleet from "./pages/Fleet";
 import OptimizationHistory from "./pages/OptimizationHistory";
 import RiderDashboard from "./pages/RiderDashboard";
 import LiveVehicleTracking from "./pages/LiveVehicleTracking";
-import MultiVehiclePlanner from "./pages/MultiVehiclePlanner";
 
 const App = () => {
   return (
@@ -72,22 +71,6 @@ const App = () => {
                         element={
                           <ProtectedRoute>
                             <LiveVehicleTracking />
-                          </ProtectedRoute>
-                        }
-                      />
-                      <Route
-                        path="/multi-vehicle-planner"
-                        element={
-                          <ProtectedRoute>
-                            <MultiVehiclePlanner />
-                          </ProtectedRoute>
-                        }
-                      />
-                      <Route
-                        path="/multi-vehicle-simulation"
-                        element={
-                          <ProtectedRoute>
-                            <MultiVehiclePlanner />
                           </ProtectedRoute>
                         }
                       />

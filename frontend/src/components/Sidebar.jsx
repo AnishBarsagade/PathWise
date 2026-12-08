@@ -19,12 +19,6 @@ const Sidebar = () => {
       adminOnly: false,
     },
     {
-      name: "Multi-Vehicle Sim",
-      path: "/multi-vehicle-planner",
-      icon: "🗺️",
-      adminOnly: false,
-    },
-    {
       name: "Rider Tasks",
       path: "/rider",
       icon: "⚡",

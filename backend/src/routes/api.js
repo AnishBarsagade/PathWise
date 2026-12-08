@@ -15,7 +15,6 @@ const { login, signup, getMe } = require("../controllers/authController");
 const rider = require("../controllers/riderController");
 const tracking = require("../controllers/trackingController");
 const simulation = require("../controllers/simulationController");
-const multiVehicle = require("../controllers/multiVehicleController");
 
 const validateOptimizationInput = require("../middleware/validateOptimizationInput");
 const authMiddleware = require("../middleware/authMiddleware");
@@ -67,16 +66,6 @@ router.post("/simulation/pause", authMiddleware, adminMiddleware, simulation.pau
 router.post("/simulation/resume-movement", authMiddleware, adminMiddleware, simulation.resumeMovement);
 router.post("/simulation/breakdown", authMiddleware, adminMiddleware, simulation.triggerBreakdownIncident);
 router.post("/simulation/stop", authMiddleware, adminMiddleware, simulation.stop);
-
-// Interactive Multi-Vehicle Route Planning & Road Simulation
-router.get("/multi-vehicle/locations", optionalAuthMiddleware, multiVehicle.getLocations);
-router.post("/multi-vehicle/plan", optionalAuthMiddleware, multiVehicle.planRoutes);
-router.post("/multi-vehicle/simulate/start", authMiddleware, adminMiddleware, multiVehicle.startSimulation);
-router.post("/multi-vehicle/simulate/pause", authMiddleware, adminMiddleware, multiVehicle.pauseSimulation);
-router.post("/multi-vehicle/simulate/resume", authMiddleware, adminMiddleware, multiVehicle.resumeSimulation);
-router.post("/multi-vehicle/simulate/stop", authMiddleware, adminMiddleware, multiVehicle.stopSimulation);
-router.post("/multi-vehicle/simulate/reset", authMiddleware, adminMiddleware, multiVehicle.resetSimulation);
-router.post("/multi-vehicle/simulate/speed", authMiddleware, adminMiddleware, multiVehicle.setSpeed);
 
 // Persistent synthetic logistics data. Reads are available to the protected UI;
 // mutations require an authenticated administrator.

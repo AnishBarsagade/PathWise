@@ -702,14 +702,6 @@ const LiveVehicleTracking = () => {
             <span>{showSimPanel ? "Close Simulation" : "Simulation Lab"}</span>
           </button>
 
-          <Link
-            to="/multi-vehicle-planner"
-            className="inline-flex items-center gap-2 rounded-xl border border-cyan-500/30 bg-cyan-500/10 px-3.5 py-2.5 text-xs font-bold text-cyan-300 hover:bg-cyan-500/20 transition"
-          >
-            <span>🗺️</span>
-            <span>Multi-Vehicle Planner</span>
-          </Link>
-
           <button
             type="button"
             onClick={() => {

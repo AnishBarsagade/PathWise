@@ -104,9 +104,6 @@ function startSimulation({
   route_coords = [],
   speed_multiplier = 1,
   run_id = null,
-  is_point_to_point = false,
-  model = null,
-  color = null,
 }) {
   // If already simulating, stop previous instance
   stopSimulation(vehicle_id);
@@ -132,17 +129,6 @@ function startSimulation({
 
   const densePath = densifyRoutePoints(pathPoints, 50);
 
-  // Ensure vehicle exists in DB (creates simulated vehicle if absent)
-  if (vehicle_id && (String(vehicle_id).startsWith("SIM") || !dbService.getVehicleById(vehicle_id))) {
-    dbService.createSimulatedVehicle({
-      vehicle_id,
-      manufacturer: "PathWise Simulation",
-      model: model || "Autonomous Carrier",
-      configured_capacity_kg: 500,
-      driver_name: `Sim Driver (${vehicle_id})`,
-    });
-  }
-
   // Find or assign driver user
   const riderId = dbService.getRiderByVehicleId(vehicle_id) || 1;
   const driverUser = dbService.findUserById(riderId) || { id: riderId, name: `Sim Driver (${vehicle_id})` };
@@ -152,15 +138,6 @@ function startSimulation({
     vehicle_id,
     driver_id: driverUser.id,
   });
-
-  // Precompute cumulative distances along densePath
-  let pathDistKm = 0;
-  for (let i = 0; i < densePath.length - 1; i++) {
-    const dLat = (densePath[i + 1][0] - densePath[i][0]) * 110.54;
-    const dLon = (densePath[i + 1][1] - densePath[i][1]) * (111.32 * Math.cos(densePath[i][0] * Math.PI / 180));
-    pathDistKm += Math.sqrt(dLat * dLat + dLon * dLon);
-  }
-  const totalPathDistanceKm = Number(Math.max(0.1, pathDistKm).toFixed(2));
 
   const simState = {
     vehicle_id,
@@ -173,14 +150,6 @@ function startSimulation({
     speedMultiplier: Number(speed_multiplier) || 1,
     isDeviatedRequested: false,
     isBreakdown: false,
-    is_point_to_point: Boolean(is_point_to_point),
-    model: model || "Simulated Carrier",
-    color: color || "#3b82f6",
-    total_distance_km: totalPathDistanceKm,
-    distance_travelled_km: 0,
-    remaining_distance_km: totalPathDistanceKm,
-    progress_percent: 0,
-    eta_seconds: Math.round((totalPathDistanceKm / 40) * 3600),
     timer: null,
     started_at: new Date().toISOString(),
     status: "running",
@@ -190,28 +159,17 @@ function startSimulation({
   const tickIntervalMs = 2000;
 
   const runTick = () => {
-    if (simState.isBreakdown || simState.isPaused || simState.status === "completed") {
+    if (simState.isBreakdown || simState.isPaused) {
       return;
     }
 
     const path = simState.densePath;
-    const isAtEnd = simState.is_point_to_point && simState.currentIndex >= path.length - 1;
-    const idx = isAtEnd ? path.length - 1 : (simState.currentIndex % path.length);
+    const idx = simState.currentIndex % path.length;
     const nextIdx = (idx + 1) % path.length;
 
     let [currLat, currLon] = path[idx];
-    const nextPt = isAtEnd ? path[idx] : path[nextIdx];
+    const nextPt = path[nextIdx];
     const heading = calculateHeading([currLat, currLon], nextPt);
-
-    // Compute progress metrics
-    const frac = path.length > 1 ? Math.min(1.0, idx / (path.length - 1)) : 1.0;
-    const distTravelled = Number((simState.total_distance_km * frac).toFixed(2));
-    const distRemaining = Number(Math.max(0, simState.total_distance_km - distTravelled).toFixed(2));
-    const progressPercent = Math.min(100, Math.round(frac * 100));
-
-    simState.distance_travelled_km = distTravelled;
-    simState.remaining_distance_km = distRemaining;
-    simState.progress_percent = progressPercent;
 
     // If deviation requested, add 220m perpendicular offset
     if (simState.isDeviatedRequested) {
@@ -258,28 +216,18 @@ function startSimulation({
     // Broadcast live over Socket.IO to admins
     const io = getIO();
     if (io) {
-      const etaSeconds = effectiveSpeed > 0 ? Math.round((distRemaining / effectiveSpeed) * 3600) : 0;
-      simState.eta_seconds = etaSeconds;
-
       const livePayload = {
         vehicle_id,
         driver_id: simState.driver_id,
         driver_name: `${simState.driver_name} [SIM]`,
-        model: simState.model,
-        color: simState.color,
         latitude: currLat,
         longitude: currLon,
         accuracy: 6,
-        speed: isAtEnd ? 0 : effectiveSpeed,
+        speed: effectiveSpeed,
         heading,
         timestamp: pingRecord.recorded_at,
-        tracking_status: isAtEnd ? "completed" : "tracking",
+        tracking_status: "tracking",
         is_simulated: 1,
-        total_distance_km: simState.total_distance_km,
-        distance_travelled_km: distTravelled,
-        remaining_distance_km: distRemaining,
-        progress_percent: progressPercent,
-        eta_seconds: etaSeconds,
         deviation: {
           is_deviated: deviation.is_deviated,
           deviation_distance_m: deviation.deviation_distance_m,
@@ -339,22 +287,6 @@ function startSimulation({
           message: `Vehicle ${vehicle_id} has returned to the planned route corridor`,
         });
       }
-    }
-
-    if (isAtEnd) {
-      simState.status = "completed";
-      if (simState.timer) {
-        clearInterval(simState.timer);
-        simState.timer = null;
-      }
-      if (io) {
-        io.to("admins").emit("vehicle:completed", {
-          vehicle_id,
-          total_distance_km: simState.total_distance_km,
-          timestamp: pingRecord.recorded_at,
-        });
-      }
-      return;
     }
 
     // Advance position by speed step
@@ -590,106 +522,6 @@ function getSimulationState(vehicle_id) {
   return activeSimulations.get(vehicle_id) || null;
 }
 
-/**
- * Resets a vehicle simulation back to starting location (step 0, status waiting).
- */
-function resetSimulation(vehicle_id) {
-  const sim = activeSimulations.get(vehicle_id);
-  if (!sim) {
-    return { vehicle_id, status: "waiting", message: "Simulation initialized at start." };
-  }
-
-  if (sim.timer) {
-    clearInterval(sim.timer);
-    sim.timer = null;
-  }
-
-  sim.currentIndex = 0;
-  sim.status = "waiting";
-  sim.isPaused = false;
-  sim.isDeviatedRequested = false;
-  sim.isBreakdown = false;
-  sim.distance_travelled_km = 0;
-  sim.remaining_distance_km = sim.total_distance_km;
-  sim.progress_percent = 0;
-
-  const startPt = sim.densePath[0] || [21.145, 79.088];
-
-  const io = getIO();
-  if (io) {
-    io.to("admins").emit("vehicle:update", {
-      vehicle_id,
-      driver_name: `${sim.driver_name} [SIM]`,
-      model: sim.model,
-      color: sim.color,
-      latitude: startPt[0],
-      longitude: startPt[1],
-      accuracy: 6,
-      speed: 0,
-      heading: 0,
-      tracking_status: "waiting",
-      is_simulated: 1,
-      total_distance_km: sim.total_distance_km,
-      distance_travelled_km: 0,
-      remaining_distance_km: sim.total_distance_km,
-      progress_percent: 0,
-      eta_seconds: Math.round((sim.total_distance_km / 40) * 3600),
-      timestamp: new Date().toISOString(),
-      deviation: { is_deviated: false, deviation_distance_m: 0, alert_status: "ON_ROUTE" },
-    });
-
-    io.to("admins").emit("vehicle:status_change", {
-      vehicle_id,
-      tracking_status: "waiting",
-      is_simulated: 1,
-    });
-  }
-
-  return {
-    vehicle_id,
-    status: "waiting",
-    message: `Simulation reset for vehicle ${vehicle_id}.`,
-  };
-}
-
-/**
- * Starts multi-vehicle simulations in batch.
- */
-function batchStartSimulations(simulations = []) {
-  const results = [];
-  for (const item of simulations) {
-    if (item && item.vehicle_id) {
-      const res = startSimulation(item);
-      results.push(res);
-    }
-  }
-  return results;
-}
-
-/**
- * Stops multi-vehicle simulations in batch.
- */
-function batchStopSimulations(vehicleIds = []) {
-  const results = [];
-  for (const vId of vehicleIds) {
-    const res = stopSimulation(vId);
-    results.push(res);
-  }
-  return results;
-}
-
-/**
- * Resets multi-vehicle simulations in batch.
- */
-function batchResetSimulations(vehicleIds = []) {
-  const results = [];
-  for (const vId of vehicleIds) {
-    const res = resetSimulation(vId);
-    results.push(res);
-  }
-  return results;
-}
-
 module.exports = {
   startSimulation,
   setSimulationSpeed,
@@ -699,10 +531,6 @@ module.exports = {
   resumeSimulationMovement,
   triggerBreakdown,
   stopSimulation,
-  resetSimulation,
-  batchStartSimulations,
-  batchStopSimulations,
-  batchResetSimulations,
   getSimulationStatus,
   getSimulationState,
 };
