@@ -5,8 +5,14 @@ const dbService = require('../src/services/dbService');
 describe('Dynamic Rerouting API (POST /api/reroute)', () => {
   const sampleRunId = 'test_reroute_run_001';
 
+  const cleanupTestRun = () => {
+    const database = dbService.getDb();
+    database.prepare('DELETE FROM rerouting_events WHERE run_id = ?').run(sampleRunId);
+    database.prepare('DELETE FROM optimization_runs WHERE run_id = ?').run(sampleRunId);
+  };
+
   beforeEach(() => {
-    dbService.clearHistory();
+    cleanupTestRun();
 
     // Seed a known optimization run
     dbService.saveOptimizationRun({
@@ -43,7 +49,7 @@ describe('Dynamic Rerouting API (POST /api/reroute)', () => {
   });
 
   afterAll(() => {
-    dbService.clearHistory();
+    cleanupTestRun();
   });
 
   it('should return 400 when run_id is missing', async () => {

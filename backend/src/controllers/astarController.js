@@ -10,11 +10,16 @@ async function getAstarDetour(req, res, next) {
       });
     }
 
+    const safeTrafficMultipliers =
+      traffic_multipliers && typeof traffic_multipliers === 'object' && !Array.isArray(traffic_multipliers)
+        ? traffic_multipliers
+        : {};
+
     const result = await astarService.findAstarDetour({
       start: String(start).trim().toUpperCase(),
       goal: String(goal).trim().toUpperCase(),
       closed_edges: Array.isArray(closed_edges) ? closed_edges : [],
-      traffic_multipliers: typeof traffic_multipliers === 'object' ? traffic_multipliers : {},
+      traffic_multipliers: safeTrafficMultipliers,
       avoid_nodes: Array.isArray(avoid_nodes) ? avoid_nodes : [],
     });
 

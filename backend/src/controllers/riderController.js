@@ -61,6 +61,12 @@ async function assignRider(req, res, next) {
         message: `User with ID ${user_id} was not found.`,
       });
     }
+    if (user.role !== "rider") {
+      return res.status(400).json({
+        error: "Validation Error",
+        message: `User with ID ${user_id} has role '${user.role}' and cannot be assigned as a rider.`,
+      });
+    }
 
     // Verify vehicle exists
     const vehicle = dbService.getVehicle(vehicle_id);

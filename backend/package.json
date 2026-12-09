@@ -6,7 +6,11 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
-    "test": "jest --runInBand --detectOpenHandles"
+    "test": "jest --runInBand --detectOpenHandles",
+    "db:backup": "node scripts/dbBackup.js backup",
+    "db:restore": "node scripts/dbBackup.js restore",
+    "db:verify": "node scripts/dbBackup.js verify",
+    "db:backups": "node scripts/dbBackup.js list"
   },
   "keywords": [
     "route-optimization",
@@ -33,6 +37,14 @@
   },
   "jest": {
     "testEnvironment": "node",
-    "testTimeout": 30000
+    "testTimeout": 30000,
+    "globalSetup": "<rootDir>/tests/jest.globalSetup.js",
+    "globalTeardown": "<rootDir>/tests/jest.globalTeardown.js",
+    "setupFiles": [
+      "<rootDir>/tests/jest.setup.js"
+    ],
+    "setupFilesAfterEnv": [
+      "<rootDir>/tests/jest.afterEnv.js"
+    ]
   }
 }

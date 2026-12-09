@@ -16,6 +16,8 @@ describe('Task 1 — Admin & Rider Authentication System', () => {
     password: 'test123',
   };
 
+  const createdEmails = [];
+
   beforeAll(async () => {
     // Ensure rider test account exists for tests
     const existingRider = dbService.findUserByEmail(riderCredentials.email);
@@ -27,6 +29,18 @@ describe('Task 1 — Admin & Rider Authentication System', () => {
         passwordHash: hash,
         role: 'rider',
       });
+      createdEmails.push(riderCredentials.email);
+    }
+  });
+
+  afterAll(() => {
+    const database = dbService.getDb();
+    for (const email of createdEmails) {
+      const user = dbService.findUserByEmail(email);
+      if (user) {
+        database.prepare('DELETE FROM rider_assignments WHERE user_id = ?').run(user.id);
+        database.prepare('DELETE FROM users WHERE id = ?').run(user.id);
+      }
     }
   });
 
@@ -150,6 +164,7 @@ describe('Task 1 — Admin & Rider Authentication System', () => {
   // 9. Public signup cannot create an Admin account by injecting "role": "admin".
   it('9. Public signup forces Rider role even if "role": "admin" is injected', async () => {
     const uniqueEmail = `inject_${Date.now()}@test.com`;
+    createdEmails.push(uniqueEmail);
     const res = await request(app)
       .post('/api/auth/signup')
       .send({
@@ -252,6 +267,7 @@ describe('Task 1 — Admin & Rider Authentication System', () => {
   // 14. Password hashes are stored instead of plaintext and are never returned to clients.
   it('14. Password hashes are stored securely with bcrypt and never returned to clients', async () => {
     const testEmail = `hashcheck_${Date.now()}@test.com`;
+    createdEmails.push(testEmail);
     const signupRes = await request(app)
       .post('/api/auth/signup')
       .send({
@@ -317,6 +333,7 @@ describe('Task 1 — Admin & Rider Authentication System', () => {
   // Rider workflow smoke test: newrider signup + login + empty assignments state
   it('Rider workflow: newrider signup, login, and assignment empty state', async () => {
     const newRiderEmail = `newrider_${Date.now()}@test.com`;
+    createdEmails.push(newRiderEmail);
     const signupRes = await request(app)
       .post('/api/auth/signup')
       .send({

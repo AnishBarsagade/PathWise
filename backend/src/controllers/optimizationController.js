@@ -101,6 +101,12 @@ async function compareOptimization(req, res, next) {
     if (!hasCustomInput) {
       const savedInput = dbService.getOptimizationInputFromDatabase();
       if (savedInput.deliveries.length || savedInput.vehicles.length) {
+        if (!savedInput.deliveries.length || !savedInput.vehicles.length) {
+          const error = new Error('No eligible saved deliveries or no available vehicles exist for optimization.');
+          error.statusCode = 400;
+          error.error = 'Optimization input unavailable';
+          throw error;
+        }
         inputData = { ...savedInput, source: 'database' };
       }
     }

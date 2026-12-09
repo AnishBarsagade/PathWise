@@ -6,7 +6,8 @@ const dbService = require('../services/dbService');
  */
 async function getOptimizationHistory(req, res, next) {
   try {
-    const limit = parseInt(req.query.limit, 10) || 50;
+    const parsedLimit = parseInt(req.query.limit, 10);
+    const limit = Number.isFinite(parsedLimit) && parsedLimit > 0 ? Math.min(parsedLimit, 200) : 50;
     const history = dbService.getOptimizationHistory(limit);
     res.status(200).json(history);
   } catch (error) {
@@ -42,7 +43,8 @@ async function getOptimizationById(req, res, next) {
  */
 async function getReroutingHistory(req, res, next) {
   try {
-    const limit = parseInt(req.query.limit, 10) || 50;
+    const parsedLimit = parseInt(req.query.limit, 10);
+    const limit = Number.isFinite(parsedLimit) && parsedLimit > 0 ? Math.min(parsedLimit, 200) : 50;
     const history = dbService.getReroutingHistory(limit);
     res.status(200).json(history);
   } catch (error) {

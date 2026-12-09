@@ -11,7 +11,14 @@ describe('Persistent logistics data APIs', () => {
   const token = jwt.sign({ id: 1, role: 'admin' }, config.JWT_SECRET, { expiresIn: '5m' });
   const auth = { Authorization: `Bearer ${token}` };
 
+  const createdUsers = [];
+
   afterAll(() => {
+    const database = db.getDb();
+    for (const userId of createdUsers) {
+      database.prepare('DELETE FROM rider_assignments WHERE user_id = ?').run(userId);
+      database.prepare('DELETE FROM users WHERE id = ?').run(userId);
+    }
     db.deleteDelivery(deliveryId);
     db.deleteVehicle(vehicleId);
   });
@@ -51,6 +58,7 @@ describe('Persistent logistics data APIs', () => {
       passwordHash: 'dummy',
       role: 'rider',
     });
+    createdUsers.push(riderUser.id);
     db.assignRiderToVehicle(riderUser.id, vehicleId);
 
     const riderToken = jwt.sign({ id: riderUser.id, role: 'rider' }, config.JWT_SECRET, { expiresIn: '5m' });
@@ -71,6 +79,7 @@ describe('Persistent logistics data APIs', () => {
       passwordHash: 'dummy',
       role: 'rider',
     });
+    createdUsers.push(otherRider.id);
     const otherToken = jwt.sign({ id: otherRider.id, role: 'rider' }, config.JWT_SECRET, { expiresIn: '5m' });
     const otherForbidden = await request(app)
       .patch(`/api/deliveries/${deliveryId}/status`)

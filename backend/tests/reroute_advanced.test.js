@@ -17,8 +17,15 @@ describe('Task 2 — Dynamic Rerouting Engine & Verification (16 Requirements)',
 
   let rider1Auth, rider2Auth;
 
+  const cleanupTestRecords = () => {
+    const database = dbService.getDb();
+    database.prepare('DELETE FROM rerouting_events WHERE run_id = ?').run(sampleRunId);
+    database.prepare('DELETE FROM optimization_runs WHERE run_id = ?').run(sampleRunId);
+    database.prepare("DELETE FROM rider_assignments WHERE vehicle_id IN ('RR_V001', 'RR_V002')").run();
+  };
+
   beforeEach(() => {
-    dbService.clearHistory();
+    cleanupTestRecords();
 
     // Ensure test riders exist in users table so foreign keys pass
     let rider1 = dbService.findUserByEmail('rider101@test.com');
@@ -55,9 +62,9 @@ describe('Task 2 — Dynamic Rerouting Engine & Verification (16 Requirements)',
     );
     rider2Auth = { Authorization: `Bearer ${rider2Token}` };
 
-    // Seed test vehicles and deliveries into DB if needed
+    // Seed isolated test vehicles (never overwrite or delete real V001/V002)
     dbService.saveVehicle({
-      vehicle_id: 'V001',
+      vehicle_id: 'RR_V001',
       manufacturer: 'Tata',
       model: 'Ace EV',
       variant: 'Standard',
@@ -70,7 +77,7 @@ describe('Task 2 — Dynamic Rerouting Engine & Verification (16 Requirements)',
     }, true);
 
     dbService.saveVehicle({
-      vehicle_id: 'V002',
+      vehicle_id: 'RR_V002',
       manufacturer: 'Mahindra',
       model: 'Zor Grand',
       variant: 'Standard',
@@ -82,10 +89,10 @@ describe('Task 2 — Dynamic Rerouting Engine & Verification (16 Requirements)',
       operational_status: 'available',
     }, true);
 
-    // Assign Rider 101 to V001
-    dbService.assignRiderToVehicle(rider1.id, 'V001');
-    // Assign Rider 102 to V002
-    dbService.assignRiderToVehicle(rider2.id, 'V002');
+    // Assign Rider 101 to RR_V001
+    dbService.assignRiderToVehicle(rider1.id, 'RR_V001');
+    // Assign Rider 102 to RR_V002
+    dbService.assignRiderToVehicle(rider2.id, 'RR_V002');
 
     // Seed a known optimization run
     dbService.saveOptimizationRun({
@@ -98,7 +105,7 @@ describe('Task 2 — Dynamic Rerouting Engine & Verification (16 Requirements)',
           { delivery_id: 'D003', latitude: 21.1610, longitude: 79.0885, weight: 150, priority: 'Low' },
         ],
         vehicles: [
-          { vehicle_id: 'V001', capacity: 500, fuel_cost: 10.0 },
+          { vehicle_id: 'RR_V001', capacity: 500, fuel_cost: 10.0 },
         ],
       },
       ahp_weights: {
@@ -114,7 +121,7 @@ describe('Task 2 — Dynamic Rerouting Engine & Verification (16 Requirements)',
       realtime_data: {},
       routes: [
         {
-          vehicle_id: 'V001',
+          vehicle_id: 'RR_V001',
           route: ['DEPOT', 'D001', 'D002', 'D003', 'DEPOT'],
           cost: 0.95,
           load: 370,
@@ -135,9 +142,11 @@ describe('Task 2 — Dynamic Rerouting Engine & Verification (16 Requirements)',
   });
 
   afterAll(() => {
-    dbService.deleteVehicle('V001');
-    dbService.deleteVehicle('V002');
-    dbService.clearHistory();
+    cleanupTestRecords();
+    dbService.deleteVehicle('RR_V001');
+    dbService.deleteVehicle('RR_V002');
+    const database = dbService.getDb();
+    database.prepare("DELETE FROM users WHERE email IN ('rider101@test.com', 'rider102@test.com')").run();
   });
 
   // 1. A valid persisted optimization run can be selected for rerouting.
@@ -147,7 +156,7 @@ describe('Task 2 — Dynamic Rerouting Engine & Verification (16 Requirements)',
       .set(adminAuth)
       .send({
         run_id: sampleRunId,
-        vehicle_id: 'V001',
+        vehicle_id: 'RR_V001',
         incident_type: 'Road Closure',
         incident_details: { location: 'D002', severity: 'High' },
       });
@@ -155,7 +164,7 @@ describe('Task 2 — Dynamic Rerouting Engine & Verification (16 Requirements)',
     expect(res.status).toBe(200);
     expect(res.body).toHaveProperty('event_id');
     expect(res.body.run_id).toBe(sampleRunId);
-    expect(res.body.vehicle_id).toBe('V001');
+    expect(res.body.vehicle_id).toBe('RR_V001');
     expect(res.body.original_route).toEqual(['DEPOT', 'D001', 'D002', 'D003', 'DEPOT']);
     expect(res.body.rerouted_route).not.toContain('D002');
   });
@@ -167,7 +176,7 @@ describe('Task 2 — Dynamic Rerouting Engine & Verification (16 Requirements)',
       .set(adminAuth)
       .send({
         run_id: sampleRunId,
-        vehicle_id: 'V001',
+        vehicle_id: 'RR_V001',
         incident_type: 'Traffic Congestion',
         incident_details: { location: 'D001', severity: 'High' },
       });
@@ -187,7 +196,7 @@ describe('Task 2 — Dynamic Rerouting Engine & Verification (16 Requirements)',
       .set(adminAuth)
       .send({
         run_id: sampleRunId,
-        vehicle_id: 'V001',
+        vehicle_id: 'RR_V001',
         incident_type: 'Weather',
         incident_details: { location: 'D003', severity: 'High' },
       });
@@ -206,7 +215,7 @@ describe('Task 2 — Dynamic Rerouting Engine & Verification (16 Requirements)',
       .set(adminAuth)
       .send({
         run_id: sampleRunId,
-        vehicle_id: 'V001',
+        vehicle_id: 'RR_V001',
         incident_type: 'Road Condition',
         incident_details: { location: 'D001', severity: 'Medium' },
       });
@@ -224,7 +233,7 @@ describe('Task 2 — Dynamic Rerouting Engine & Verification (16 Requirements)',
       .set(adminAuth)
       .send({
         run_id: sampleRunId,
-        vehicle_id: 'V001',
+        vehicle_id: 'RR_V001',
         incident_type: 'None',
         incident_details: { severity: 'None', no_change_justified: true },
       });
@@ -244,7 +253,7 @@ describe('Task 2 — Dynamic Rerouting Engine & Verification (16 Requirements)',
       .set(adminAuth)
       .send({
         run_id: sampleRunId,
-        vehicle_id: 'V001',
+        vehicle_id: 'RR_V001',
         incident_type: 'Road Closure',
         incident_details: { location: 'D002', severity: 'High' },
       });
@@ -265,7 +274,7 @@ describe('Task 2 — Dynamic Rerouting Engine & Verification (16 Requirements)',
       .set(adminAuth)
       .send({
         run_id: sampleRunId,
-        vehicle_id: 'V001',
+        vehicle_id: 'RR_V001',
         incident_type: 'Road Closure',
         incident_details: {
           location: 'D001',
@@ -295,7 +304,7 @@ describe('Task 2 — Dynamic Rerouting Engine & Verification (16 Requirements)',
       .set(adminAuth)
       .send({
         run_id: sampleRunId,
-        vehicle_id: 'V001',
+        vehicle_id: 'RR_V001',
         incident_type: 'Road Closure',
         incident_details: { location: 'D001', severity: 'High' },
       });
@@ -319,7 +328,7 @@ describe('Task 2 — Dynamic Rerouting Engine & Verification (16 Requirements)',
       .set(adminAuth)
       .send({
         run_id: sampleRunId,
-        vehicle_id: 'V001',
+        vehicle_id: 'RR_V001',
         incident_type: 'Accident',
         incident_details: { location: 'D001', severity: 'High' },
       });
@@ -334,7 +343,7 @@ describe('Task 2 — Dynamic Rerouting Engine & Verification (16 Requirements)',
     const found = historyRes.body.find((e) => e.event_id === eventId);
     expect(found).toBeDefined();
     expect(found.incident_type).toBe('Accident');
-    expect(found.vehicle_id).toBe('V001');
+    expect(found.vehicle_id).toBe('RR_V001');
   });
 
   // 10. The original optimization run remains retrievable and unchanged.
@@ -347,7 +356,7 @@ describe('Task 2 — Dynamic Rerouting Engine & Verification (16 Requirements)',
       .set(adminAuth)
       .send({
         run_id: sampleRunId,
-        vehicle_id: 'V001',
+        vehicle_id: 'RR_V001',
         incident_type: 'Weather',
         incident_details: { location: 'D002', severity: 'High' },
       });
@@ -368,7 +377,7 @@ describe('Task 2 — Dynamic Rerouting Engine & Verification (16 Requirements)',
       .set(adminAuth)
       .send({
         run_id: sampleRunId,
-        vehicle_id: 'V001',
+        vehicle_id: 'RR_V001',
         incident_type: 'Traffic Congestion',
         incident_details: {
           location: 'D001',
@@ -391,13 +400,13 @@ describe('Task 2 — Dynamic Rerouting Engine & Verification (16 Requirements)',
       .set(adminAuth)
       .send({
         run_id: sampleRunId,
-        vehicle_id: 'V001',
+        vehicle_id: 'RR_V001',
         incident_type: 'Road Closure',
         incident_details: { location: 'D003', severity: 'High' },
       });
 
     expect(res.status).toBe(200);
-    // Capacity of V001 is 500. Remaining deliveries are D001 (120kg) and D002 (100kg) = 220kg <= 500kg
+    // Capacity of RR_V001 is 500. Remaining deliveries are D001 (120kg) and D002 (100kg) = 220kg <= 500kg
     expect(res.body.rerouted_route).toContain('D001');
     expect(res.body.rerouted_route).toContain('D002');
     expect(res.body.rerouted_route).not.toContain('D003');
@@ -410,7 +419,7 @@ describe('Task 2 — Dynamic Rerouting Engine & Verification (16 Requirements)',
       .post('/api/reroute')
       .set(adminAuth)
       .send({
-        vehicle_id: 'V001',
+        vehicle_id: 'RR_V001',
         incident_type: 'Road Closure',
       });
     expect(resMissing.status).toBe(400);
@@ -422,7 +431,7 @@ describe('Task 2 — Dynamic Rerouting Engine & Verification (16 Requirements)',
       .set(adminAuth)
       .send({
         run_id: 'non_existent_run_999999',
-        vehicle_id: 'V001',
+        vehicle_id: 'RR_V001',
         incident_type: 'Road Closure',
       });
     expect(resNotFound.status).toBe(404);
@@ -445,7 +454,7 @@ describe('Task 2 — Dynamic Rerouting Engine & Verification (16 Requirements)',
       .set(adminAuth)
       .send({
         run_id: sampleRunId,
-        vehicle_id: 'V001',
+        vehicle_id: 'RR_V001',
         incident_type: 'Weather',
         incident_details: {
           location: 'D001',
@@ -479,19 +488,19 @@ describe('Task 2 — Dynamic Rerouting Engine & Verification (16 Requirements)',
 
   // 16. A Rider cannot reroute a route assigned to another Rider.
   it('16. A Rider cannot reroute a route assigned to another Rider (returns 403 Forbidden)', async () => {
-    // Rider 102 (assigned to V002) attempts to reroute V001 (assigned to Rider 101)
+    // Rider 102 (assigned to RR_V002) attempts to reroute RR_V001 (assigned to Rider 101)
     const res = await request(app)
       .post('/api/reroute')
       .set(rider2Auth)
       .send({
         run_id: sampleRunId,
-        vehicle_id: 'V001',
+        vehicle_id: 'RR_V001',
         incident_type: 'Traffic Congestion',
         incident_details: { location: 'D001', severity: 'High' },
       });
 
     expect(res.status).toBe(403);
     expect(res.body.error).toBe('Forbidden');
-    expect(res.body.message).toContain("Rider is not assigned to vehicle 'V001'");
+    expect(res.body.message).toContain("Rider is not assigned to vehicle 'RR_V001'");
   });
 });
