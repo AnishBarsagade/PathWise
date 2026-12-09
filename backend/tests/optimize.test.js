@@ -8,10 +8,19 @@ const dbService = require('../src/services/dbService');
 describe('Optimization API (POST /api/optimize)', () => {
   const adminToken = jwt.sign({ id: 1, role: 'admin' }, config.JWT_SECRET, { expiresIn: '1h' });
   const auth = { Authorization: `Bearer ${adminToken}` };
+  const createdRunIds = [];
+
+  afterAll(() => {
+    const database = dbService.getDb();
+    for (const runId of createdRunIds) {
+      database.prepare('DELETE FROM optimization_runs WHERE run_id = ?').run(runId);
+    }
+  });
 
   // 1. Valid optimization with demo data
   it('should return 200 and optimize default demo dataset when payload is empty', async () => {
     const res = await request(app).post('/api/optimize').set(auth).send({});
+    if (res.body && res.body.run_id) createdRunIds.push(res.body.run_id);
     expect(res.status).toBe(200);
 
     const body = res.body;
@@ -61,6 +70,7 @@ describe('Optimization API (POST /api/optimize)', () => {
   it('uses the original CSV demo only when no saved logistics records exist', async () => {
     const dbSpy = jest.spyOn(dbService, 'getOptimizationInputFromDatabase').mockReturnValue({ deliveries: [], vehicles: [] });
     const res = await request(app).post('/api/optimize').set(auth).send({});
+    if (res.body && res.body.run_id) createdRunIds.push(res.body.run_id);
     expect(res.status).toBe(200);
     expect(res.body.input_source).toBe('default_csv');
     expect(res.body.deliveries_considered).toBeUndefined();
@@ -104,6 +114,7 @@ describe('Optimization API (POST /api/optimize)', () => {
     };
 
     const res = await request(app).post('/api/optimize').set(auth).send(customPayload);
+    if (res.body && res.body.run_id) createdRunIds.push(res.body.run_id);
     expect(res.status).toBe(200);
     expect(res.body.total_load).toBe(250);
     expect(res.body.routes.length).toBe(1);

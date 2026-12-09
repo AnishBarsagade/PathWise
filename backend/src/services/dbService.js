@@ -1,12 +1,19 @@
 const { isValidCoordinate, isValidAccuracy, isValidTimestamp, toLeafletLatLng } = require('../utils/geoUtils');
 const path = require("path");
 const fs = require("fs");
+const os = require("os");
 const Database = require("better-sqlite3");
 const bcrypt = require("bcrypt");
 
-// Resolve database path: defaults to data/pathwise.db in the project root
+// Resolve database path: defaults to data/pathwise.db in the project root,
+// but automatically isolates test runs in OS temp directory unless overridden.
 const defaultDbPath = path.resolve(__dirname, "../../../data/pathwise.db");
-const dbPath = process.env.DATABASE_PATH || defaultDbPath;
+const isTestEnv = process.env.NODE_ENV === "test" || Boolean(process.env.JEST_WORKER_ID);
+const testFallbackDbPath = path.join(
+  os.tmpdir(),
+  `pathwise-test-${process.env.JEST_WORKER_ID || process.pid}.db`,
+);
+const dbPath = process.env.DATABASE_PATH || (isTestEnv ? testFallbackDbPath : defaultDbPath);
 
 // Ensure target directory exists
 const dbDir = path.dirname(dbPath);
@@ -628,9 +635,14 @@ function getReroutingHistory(limit = 50) {
 }
 
 /**
- * Clear history (for testing purposes).
+ * Clear history (for isolated test databases only).
  */
 function clearHistory() {
+  if (path.resolve(dbPath) === path.resolve(defaultDbPath)) {
+    throw new Error(
+      "Refusing to run clearHistory() against the production database. Use an isolated test DATABASE_PATH.",
+    );
+  }
   const database = getDb();
 
   database.exec(`
@@ -1677,6 +1689,7 @@ function listDeviationEvents({ vehicle_id = null, limit = 50 } = {}) {
 module.exports = {
   getDb,
   dbPath,
+  defaultDbPath,
   saveOptimizationRun,
   getOptimizationHistory,
   getOptimizationRunById,

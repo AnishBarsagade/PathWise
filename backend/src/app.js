@@ -25,7 +25,7 @@ app.use(
       return callback(null, true); // Permissive for local dev but origin-aware
     },
     credentials: true,
-    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization'],
   })
 );
@@ -34,6 +34,14 @@ app.use(express.json());
 
 // API Routes
 app.use('/api', apiRoutes);
+
+// JSON 404 for unknown /api/* routes
+app.use('/api', (req, res) => {
+  res.status(404).json({
+    error: 'Not Found',
+    message: `API endpoint ${req.method} ${req.originalUrl} not found.`,
+  });
+});
 
 // Root fallback / info
 app.get('/', (req, res) => {
