@@ -1,7 +1,7 @@
 # PathWise — Intelligent Multi-Factor Delivery Route Optimization & Fleet Management
 
-[![Test Suites](https://img.shields.io/badge/Backend%20Tests-70%2F70%20Passing-emerald)](https://github.com/)
-[![Algorithm Tests](https://img.shields.io/badge/Algorithm%20Tests-13%2F13%20Passing-blue)](https://github.com/)
+[![Test Suites](https://img.shields.io/badge/Backend%20Tests-102%2F102%20Passing-emerald)](https://github.com/)
+[![Algorithm Tests](https://img.shields.io/badge/Algorithm%20Tests-18%2F18%20Passing-blue)](https://github.com/)
 [![Frontend Build](https://img.shields.io/badge/Frontend-Vite%20Build%20Passing-cyan)](https://github.com/)
 [![License](https://img.shields.io/badge/License-MIT-purple.svg)](LICENSE)
 
@@ -19,7 +19,8 @@ PathWise is a full-stack urban logistics platform that formulates and solves the
 - **Role-Based Workflows**:
   - **Administrator Dashboard**: Fleet KPI monitoring, mixed-fleet management, parcel CRUD, live routing map visualization, and analytics.
   - **Mobile-Responsive Rider Console**: Real-time stop sequence, payload meter, priority badges, and one-tap delivery lifecycle tracking (`Pending` $\to$ `In Transit` $\to$ `Delivered`).
-- **Complete Test Suite**: 70 automated Jest integration tests + 13 Python unittests covering all routing and business logic.
+- **Complete Test Suite**: 102 automated Jest integration tests (13 suites, isolated temporary SQLite databases) + 18 Python unittests covering all routing and business logic.
+- **Database Backup & Restoration**: Online WAL-safe SQLite backup, integrity verification, and pre-restore safety snapshots via `npm run db:backup`, `npm run db:restore`, and `npm run db:verify`.
 
 ---
 
@@ -90,12 +91,17 @@ npm run dev
 ## Running the Automated Test Suites
 
 ```bash
-# Backend Integration Tests (70/70 passing)
+# Backend Integration Tests (102/102 passing against isolated temp SQLite DB)
 cd backend
 npm test
 
-# Optimization & Algorithm Unittests (13/13 passing)
-python -m unittest discover -s algorithms -p "test_*.py"
+# Database Backup, Verification & Restore CLI
+npm run db:backup
+npm run db:verify
+npm run db:restore -- --file ../data/backups/<backup-file>.db
+
+# Optimization & Algorithm Unittests (18/18 passing)
+python -m unittest discover -s algorithms -p "test_*.py" -v
 
 # Distance vs Multi-Factor Benchmark CLI
 python -m algorithms.vrp.vrp_solver --compare

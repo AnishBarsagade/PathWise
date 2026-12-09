@@ -56,7 +56,7 @@
 > These must be fixed before any new feature development. They affect correctness and stability.
 
 - [ ] **BUG-001** Fix: Add `frontend/dist/` to `.gitignore` — prevent committing stale build artifacts
-- [ ] **BUG-002** Fix: Update `backend/src/config/env.js` to auto-detect venv Python path on Windows (`VENV_PATH_1`, `VENV_PATH_2` already prepared in config — wire it up)
+- [x] **BUG-002** Fix: Update `backend/src/config/env.js` to auto-detect venv Python path on Windows (`VENV_PATH_1`, `VENV_PATH_2` already prepared in config — wire it up)
 - [ ] **BUG-003** Fix: Repair garbled UTF-8 in `Map.jsx` geometryStatus string (`'Loading road geometry…'`)
 - [ ] **BUG-004** Fix: Refactor `App.jsx` nested `<Routes>` — move inner protected routes to a proper layout component pattern compatible with React Router v7
 - [ ] **BUG-007** Fix: Pass auth token to `rerouteRoute()` in `DynamicRerouting.jsx` using `useAuth()` context

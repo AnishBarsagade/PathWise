@@ -32,14 +32,14 @@
 ### BUG-002 — Python path fallback uses `'python'` (fails on Windows venv setups)
 | Field | Value |
 |-------|-------|
-| **Status** | 🔴 OPEN |
+| **Status** | 🟢 FIXED |
 | **Severity** | High |
-| **File** | `backend/src/config/env.js` (line: `PYTHON_PATH: process.env.PYTHON_PATH \|\| 'python'`) |
+| **File** | `backend/src/config/env.js` (`DEFAULT_PYTHON_PATH` fallback chain) |
 | **Discovered** | 2026-11-01 (audit) |
-| **Description** | On Windows, `python` is often not in PATH or points to the wrong installation. The config file already has `VENV_PATH_1` and `VENV_PATH_2` constants prepared (pointing to `.venv/Scripts/python.exe`) but they are not wired into the `PYTHON_PATH` fallback chain. Results in `Python execution failure` error on the `/optimize` endpoint for users without `PYTHON_PATH` set in `.env`. |
-| **Fix** | Update `env.js` to: check `VENV_PATH_1`, then `VENV_PATH_2`, then fallback to `'python'` using `fs.existsSync()` |
-| **Fixed By** | — |
-| **Fixed On** | — |
+| **Description** | On Windows, `python` is often not in PATH or points to the wrong installation. The config file already has `VENV_PATH_1` and `VENV_PATH_2` constants prepared (pointing to `.venv/Scripts/python.exe`) but they were not wired into the `PYTHON_PATH` fallback chain. |
+| **Fix** | Wired `VENV_PATH_1` and `VENV_PATH_2` checks via `fs.existsSync()` before falling back to `'python'`. |
+| **Fixed By** | Antigravity |
+| **Fixed On** | 2026-12-09 |
 
 ---
 
@@ -117,7 +117,10 @@
 
 | ID | Description | Fixed On | Fixed By |
 |----|-------------|----------|----------|
-| — | — | — | — |
+| BUG-002 | Wire `.venv` Python auto-detection in `backend/src/config/env.js` | 2026-12-09 | Antigravity |
+| BUG-008 | Destructive Jest tests running against live `data/pathwise.db` (`clearHistory()` and `V001`/`V002` deletion) — isolated to `os.tmpdir()` with production guard | 2026-12-09 | Antigravity |
+| BUG-009 | Python `unittest discover` missed `algorithms/astar/test_astar.py` (missing `__init__.py`) and `algorithms/cost_function/test_cost_function.py` (bare functions) — all 18 tests now discovered | 2026-12-09 | Antigravity |
+| BUG-010 | Backend API audit fixes: CORS missing `PATCH`, HTML 404 on unknown `/api/*`, `compareOptimization` partial-DB guard, `astarController` `null` multiplier guard, `historyController` limit clamping, `riderController` role check | 2026-12-09 | Antigravity |
 
 ---
 
