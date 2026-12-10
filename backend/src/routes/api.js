@@ -20,6 +20,7 @@ const { optionalAuthMiddleware } = require("../middleware/authMiddleware");
 const adminMiddleware = require("../middleware/adminMiddleware");
 const { rerouteRoutes } = require("../controllers/reroutingController");
 const logistics = require('../controllers/logisticsController');
+const roadSegments = require('../controllers/roadSegmentController');
 const { getRouteGeometries } = require('../controllers/routeGeometryController');
 
 const router = express.Router();
@@ -57,6 +58,15 @@ router.post('/vehicles', authMiddleware, adminMiddleware, logistics.createVehicl
 router.put('/vehicles/:id', authMiddleware, adminMiddleware, logistics.updateVehicle);
 router.delete('/vehicles/:id', authMiddleware, adminMiddleware, logistics.deleteVehicle);
 router.post('/demo/seed', authMiddleware, adminMiddleware, logistics.seedDemo);
+
+// Road segment management (reads open; mutations & demo seeding require Admin authorization)
+router.get('/road-segments', roadSegments.listRoadSegments);
+router.get('/road-segments/payload', roadSegments.getRoadSegmentPayload);
+router.get('/road-segments/:id', roadSegments.getRoadSegment);
+router.post('/road-segments/demo/seed', authMiddleware, adminMiddleware, roadSegments.seedDemoRoadSegments);
+router.post('/road-segments', authMiddleware, adminMiddleware, roadSegments.createRoadSegment);
+router.put('/road-segments/:id', authMiddleware, adminMiddleware, roadSegments.updateRoadSegment);
+router.delete('/road-segments/:id', authMiddleware, adminMiddleware, roadSegments.deleteRoadSegment);
 
 // Realtime data
 router.get("/realtime-data", getRealtimeData);

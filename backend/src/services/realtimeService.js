@@ -42,12 +42,35 @@ const DEMO_TRAFFIC = {
 };
 
 /**
- * Maps WMO weather interpretation code to description and 1.0 - 5.0 cost score.
- * 1.0 = Optimal / Clear, 5.0 = Severe hazard / storm
+ * True only when the observation carries every field required to derive a
+ * weather score. Open-Meteo can return a partial `current` object; incomplete
+ * observations must be excluded, never assigned a default score.
+ */
+function isCompleteObservation(current) {
+  return (
+    current !== null &&
+    typeof current === 'object' &&
+    Number.isInteger(current.weather_code) &&
+    Number.isFinite(current.precipitation) &&
+    Number.isFinite(current.wind_speed_10m)
+  );
+}
+
+/**
+ * Maps a WMO weather interpretation code to a description and a 1.0 - 5.0
+ * score. 1.0 = Optimal / Clear, 5.0 = Severe hazard / storm.
+ *
+ * Returns null for non-numeric or unsupported codes. There is deliberately no
+ * default score: an observation we cannot interpret is incomplete for scoring
+ * purposes and must be excluded by the caller.
  */
 function interpretWeatherCode(code, precipitation = 0, windSpeed = 0) {
-  let condition = 'Unknown';
-  let score = 2.0;
+  if (typeof code !== 'number' || !Number.isFinite(code)) {
+    return null;
+  }
+
+  let condition;
+  let score;
 
   switch (code) {
     case 0:
@@ -111,8 +134,7 @@ function interpretWeatherCode(code, precipitation = 0, windSpeed = 0) {
       score = 5.0;
       break;
     default:
-      condition = 'Fair';
-      score = 2.0;
+      return null;
   }
 
   // Adjust for high precipitation or strong wind if present
@@ -145,16 +167,29 @@ async function fetchOpenMeteoWeather() {
     }
 
     const data = await res.json();
-    if (!data.current) {
+    if (!data.current || typeof data.current !== 'object') {
       throw new Error('Open-Meteo response missing "current" payload');
     }
 
     const current = data.current;
-    const { condition, score } = interpretWeatherCode(
+    if (!isCompleteObservation(current)) {
+      throw new Error(
+        'Open-Meteo observation incomplete: weather_code, precipitation and wind_speed_10m are required'
+      );
+    }
+
+    const interpreted = interpretWeatherCode(
       current.weather_code,
       current.precipitation,
       current.wind_speed_10m
     );
+    if (!interpreted) {
+      throw new Error(
+        `Open-Meteo observation has unsupported weather_code: ${current.weather_code}`
+      );
+    }
+
+    const { condition, score } = interpreted;
 
     return {
       score,
@@ -229,6 +264,34 @@ async function getRealtimeData(forceRefresh = false) {
 /**
  * Clear the in-memory cache (for test isolation)
  */
+/**
+ * Build the `environment` payload forwarded to the Python optimizer.
+ *
+ * The weather score and source are passed through exactly as produced by the
+ * existing Open-Meteo integration (or its labelled fallback) — nothing is
+ * recomputed or defaulted here. Global weather is environmental METADATA: it
+ * describes the city-wide condition but is never an edge-discriminating cost
+ * factor, so it cannot change which roads the optimizer selects. The Python
+ * side validates the observation and records it without including it in the
+ * edge cost matrix.
+ *
+ * @param {Object} realtimeData - result of getRealtimeData()
+ * @returns {Object} environment payload for the optimization request
+ */
+function toEnvironmentPayload(realtimeData = {}) {
+  const weather = realtimeData.weather || {};
+  const payload = { weather: { scope: 'global' } };
+
+  if (realtimeData.timestamp) payload.timestamp = realtimeData.timestamp;
+  if (weather.score !== undefined && weather.score !== null) {
+    payload.weather.score = weather.score;
+  }
+  if (weather.source) payload.weather.source = weather.source;
+  if (weather.condition) payload.weather.condition = weather.condition;
+
+  return payload;
+}
+
 function clearCache() {
   cachedWeather = null;
   cacheTimestamp = 0;
@@ -237,6 +300,7 @@ function clearCache() {
 
 module.exports = {
   getRealtimeData,
+  toEnvironmentPayload,
   clearCache,
   interpretWeatherCode,
   NAGPUR_COORDINATES,

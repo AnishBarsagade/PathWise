@@ -28,7 +28,10 @@ class TestVRPSolver(unittest.TestCase):
 
         self.assertGreater(len(result["routes"]), 0)
         self.assertEqual(result["total_load"], 1220)
-        self.assertAlmostEqual(result["total_cost"], 1.798, places=3)
+        # Weather is now excluded when no live Open-Meteo score is supplied
+        # (no hardcoded weather value), so the composite cost no longer
+        # includes the former weather constant. 1.798 -> 1.662.
+        self.assertAlmostEqual(result["total_cost"], 1.662, places=3)
 
         # Check routes structure
         assigned_deliveries = []

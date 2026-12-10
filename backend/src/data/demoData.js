@@ -58,4 +58,65 @@ function demoDeliveries() {
   });
 }
 
-module.exports = { demoVehicles, demoDeliveries, zones };
+function demoRoadSegments() {
+  const demoNotes = 'Synthetic demonstration road segment data for Nagpur corridor modeling (not live traffic feed).';
+  const rows = [
+    // Baseline (all-year representative Nagpur corridors)
+    ['SEG-BASE-01', 'Central Hub - Sitabuldi Link', 'DEPOT', 'Sitabuldi', 'bidirectional', 'baseline', 2.4, 1.5, 'active', null, null],
+    ['SEG-BASE-02', 'Sitabuldi - Dharampeth Corridor', 'Sitabuldi', 'Dharampeth', 'bidirectional', 'baseline', 2.5, 1.8, 'active', null, null],
+    ['SEG-BASE-03', 'Sitabuldi - Sadar Arterial', 'Sitabuldi', 'Sadar', 'bidirectional', 'baseline', 2.6, 1.6, 'active', null, null],
+    ['SEG-BASE-04', 'Sadar - Civil Lines Link', 'Sadar', 'Civil Lines', 'bidirectional', 'baseline', 2.0, 1.4, 'active', null, null],
+    ['SEG-BASE-05', 'Civil Lines - Mankapur Road', 'Civil Lines', 'Mankapur', 'bidirectional', 'baseline', 2.2, 1.9, 'active', null, null],
+    ['SEG-BASE-06', 'Sitabuldi - Itwari Market One-Way', 'Sitabuldi', 'Itwari', 'one_way', 'baseline', 3.2, 2.4, 'active', null, null],
+    ['SEG-BASE-07', 'Itwari - Lakadganj Freight Link', 'Itwari', 'Lakadganj', 'bidirectional', 'baseline', 2.9, 2.3, 'active', null, null],
+    ['SEG-BASE-08', 'Lakadganj - Dighori Bypass', 'Lakadganj', 'Dighori', 'bidirectional', 'baseline', 2.5, 2.2, 'active', null, null],
+    ['SEG-BASE-09', 'Nandanvan - Sakkardara Link', 'Nandanvan', 'Sakkardara', 'bidirectional', 'baseline', 2.4, 2.0, 'active', null, null],
+    ['SEG-BASE-10', 'Medical Square - Ajni Connector', 'Medical Square', 'Ajni', 'bidirectional', 'baseline', 2.3, 1.8, 'active', null, null],
+    ['SEG-BASE-11', 'Ajni - Wardha Road Arterial', 'Ajni', 'Wardha Road', 'bidirectional', 'baseline', 2.6, 1.7, 'active', null, null],
+    ['SEG-BASE-12', 'Wardha Road - Manish Nagar Link', 'Wardha Road', 'Manish Nagar', 'bidirectional', 'baseline', 2.5, 1.8, 'active', null, null],
+    ['SEG-BASE-13', 'Manish Nagar - MIHAN Expressway', 'Manish Nagar', 'MIHAN', 'bidirectional', 'baseline', 1.9, 1.5, 'active', null, null],
+    ['SEG-BASE-14', 'Pratap Nagar - Trimurti Nagar Link', 'Pratap Nagar', 'Trimurti Nagar', 'bidirectional', 'baseline', 2.2, 1.8, 'active', null, null],
+    ['SEG-BASE-15', 'Trimurti Nagar - Hingna MIDC Road', 'Trimurti Nagar', 'Hingna MIDC', 'bidirectional', 'baseline', 2.7, 2.4, 'active', null, null],
+    ['SEG-BASE-16', 'Narendra Nagar - Besa Link', 'Narendra Nagar', 'Besa', 'bidirectional', 'baseline', 2.3, 2.1, 'active', null, null],
+
+    // Weekday peak
+    ['SEG-PEAK-01', 'Sitabuldi - Dharampeth Peak Congestion', 'Sitabuldi', 'Dharampeth', 'bidirectional', 'weekday_peak', 4.4, 1.8, 'active', null, null],
+    ['SEG-PEAK-02', 'Sitabuldi - Itwari Peak Market Crawl', 'Sitabuldi', 'Itwari', 'one_way', 'weekday_peak', 4.7, 2.4, 'active', null, null],
+    ['SEG-PEAK-03', 'Ajni - Wardha Road Office Peak', 'Ajni', 'Wardha Road', 'bidirectional', 'weekday_peak', 4.3, 1.7, 'active', null, null],
+    ['SEG-PEAK-04', 'Trimurti Nagar - Hingna MIDC Shift Peak', 'Trimurti Nagar', 'Hingna MIDC', 'bidirectional', 'weekday_peak', 4.2, 2.4, 'active', null, null],
+
+    // Weekend
+    ['SEG-WKND-01', 'Sitabuldi - Sadar Weekend Leisure Flow', 'Sitabuldi', 'Sadar', 'bidirectional', 'weekend', 2.1, 1.6, 'active', null, null],
+    ['SEG-WKND-02', 'Civil Lines - Mankapur Weekend Corridor', 'Civil Lines', 'Mankapur', 'bidirectional', 'weekend', 1.6, 1.9, 'active', null, null],
+    ['SEG-WKND-03', 'Wardha Road - Manish Nagar Weekend Flow', 'Wardha Road', 'Manish Nagar', 'bidirectional', 'weekend', 1.8, 1.8, 'active', null, null],
+
+    // Monsoon (June–September seasonal window)
+    ['SEG-MON-01', 'Trimurti Nagar - Hingna MIDC Monsoon Waterlogging', 'Trimurti Nagar', 'Hingna MIDC', 'bidirectional', 'monsoon', 3.8, 4.4, 'active', '2026-06-01T00:00:00.000Z', '2026-09-30T23:59:59.000Z'],
+    ['SEG-MON-02', 'Lakadganj - Dighori Monsoon Surface Wear', 'Lakadganj', 'Dighori', 'bidirectional', 'monsoon', 3.5, 4.1, 'active', '2026-06-01T00:00:00.000Z', '2026-09-30T23:59:59.000Z'],
+    ['SEG-MON-03', 'Narendra Nagar - Besa Monsoon Drainage Zone', 'Narendra Nagar', 'Besa', 'bidirectional', 'monsoon', 3.4, 3.9, 'active', '2026-06-01T00:00:00.000Z', '2026-09-30T23:59:59.000Z'],
+
+    // Roadworks (scheduled construction / diversion windows)
+    ['SEG-WORK-01', 'Medical Square - Ajni Flyover Roadworks', 'Medical Square', 'Ajni', 'one_way', 'roadworks', 4.6, 4.2, 'active', '2026-10-01T00:00:00.000Z', '2026-12-31T23:59:59.000Z'],
+    ['SEG-WORK-02', 'Nandanvan - Sakkardara Utility Trenching', 'Nandanvan', 'Sakkardara', 'bidirectional', 'roadworks', 4.3, 4.5, 'active', '2026-10-01T00:00:00.000Z', '2026-12-31T23:59:59.000Z'],
+    ['SEG-WORK-03', 'Pratap Nagar - Trimurti Nagar Lane Closure', 'Pratap Nagar', 'Trimurti Nagar', 'bidirectional', 'roadworks', 5.0, 4.8, 'closed', '2026-10-15T00:00:00.000Z', '2026-12-31T23:59:59.000Z'],
+  ];
+
+  return rows.map((r) => ({
+    segment_id: r[0],
+    name: r[1],
+    from_zone: r[2],
+    to_zone: r[3],
+    direction: r[4],
+    scenario: r[5],
+    traffic_score: r[6],
+    road_condition_score: r[7],
+    status: r[8],
+    effective_from: r[9],
+    effective_to: r[10],
+    source: 'demo',
+    notes: demoNotes,
+    is_demo: 1,
+  }));
+}
+
+module.exports = { demoVehicles, demoDeliveries, demoRoadSegments, zones };

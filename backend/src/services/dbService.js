@@ -107,6 +107,27 @@ function initSchema(database) {
     );
     CREATE INDEX IF NOT EXISTS idx_rider_assignments_user ON rider_assignments(user_id);
     CREATE INDEX IF NOT EXISTS idx_rider_assignments_vehicle ON rider_assignments(vehicle_id);
+
+    CREATE TABLE IF NOT EXISTS road_segments (
+      segment_id TEXT PRIMARY KEY,
+      name TEXT,
+      from_zone TEXT NOT NULL,
+      to_zone TEXT NOT NULL,
+      direction TEXT NOT NULL DEFAULT 'bidirectional',
+      scenario TEXT NOT NULL DEFAULT 'baseline',
+      traffic_score REAL NOT NULL,
+      road_condition_score REAL NOT NULL,
+      status TEXT NOT NULL DEFAULT 'active',
+      effective_from TEXT,
+      effective_to TEXT,
+      source TEXT NOT NULL DEFAULT 'manual',
+      notes TEXT,
+      is_demo INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_road_segments_filters
+    ON road_segments(scenario, status, from_zone, to_zone);
   `);
 
   // Migration for existing databases:
@@ -570,6 +591,22 @@ function closeDb() {
 
 const DELIVERY_COLUMNS = ['delivery_id','recipient_name','parcel_category','weight','priority','location','zone','latitude','longitude','status','assigned_vehicle_id','is_demo'];
 const VEHICLE_COLUMNS = ['vehicle_id','manufacturer','model','variant','vehicle_class','fuel_type','registration_identifier','configured_capacity_kg','manufacturer_rated_payload_kg','availability','operational_status','is_demo'];
+const ROAD_SEGMENT_COLUMNS = [
+  'segment_id',
+  'name',
+  'from_zone',
+  'to_zone',
+  'direction',
+  'scenario',
+  'traffic_score',
+  'road_condition_score',
+  'status',
+  'effective_from',
+  'effective_to',
+  'source',
+  'notes',
+  'is_demo',
+];
 
 function listDeliveries({ search = '', priority, status, zone, vehicle_id, limit = 100, offset = 0 } = {}) {
   const where = [], params = [];
@@ -644,6 +681,169 @@ function seedDemoData({ deliveries, vehicles }) {
   const insertDelivery = database.prepare(`INSERT OR IGNORE INTO deliveries (${DELIVERY_COLUMNS.join(',')},created_at,updated_at) VALUES (@delivery_id,@recipient_name,@parcel_category,@weight,@priority,@location,@zone,@latitude,@longitude,@status,@assigned_vehicle_id,@is_demo,@created_at,@updated_at)`);
   const insertAll = database.transaction(() => { for (const row of vehicles) (insertVehicle.run({ ...row, created_at: now, updated_at: now }).changes ? created++ : skipped++); for (const row of deliveries) (insertDelivery.run({ ...row, assigned_vehicle_id: null, created_at: now, updated_at: now }).changes ? created++ : skipped++); });
   insertAll(); return { created, skipped, failed: 0 };
+}
+
+function listRoadSegments({
+  search = '',
+  scenario,
+  status,
+  from_zone,
+  to_zone,
+  zone,
+  direction,
+  is_demo,
+  effective_at,
+  limit = 100,
+  offset = 0,
+} = {}) {
+  const where = [];
+  const params = [];
+
+  if (search) {
+    where.push('(segment_id LIKE ? OR name LIKE ? OR from_zone LIKE ? OR to_zone LIKE ?)');
+    params.push(`%${search}%`, `%${search}%`, `%${search}%`, `%${search}%`);
+  }
+  if (scenario) {
+    where.push('LOWER(scenario) = LOWER(?)');
+    params.push(scenario);
+  }
+  if (status) {
+    where.push('LOWER(status) = LOWER(?)');
+    params.push(status);
+  }
+  if (from_zone) {
+    where.push('LOWER(from_zone) = LOWER(?)');
+    params.push(from_zone);
+  }
+  if (to_zone) {
+    where.push('LOWER(to_zone) = LOWER(?)');
+    params.push(to_zone);
+  }
+  if (zone) {
+    where.push('(LOWER(from_zone) = LOWER(?) OR LOWER(to_zone) = LOWER(?))');
+    params.push(zone, zone);
+  }
+  if (direction) {
+    where.push('LOWER(direction) = LOWER(?)');
+    params.push(direction);
+  }
+  if (is_demo !== undefined && is_demo !== '') {
+    const demoFlag = (is_demo === true || is_demo === 'true' || Number(is_demo) === 1) ? 1 : 0;
+    where.push('is_demo = ?');
+    params.push(demoFlag);
+  }
+  if (effective_at) {
+    where.push('(effective_from IS NULL OR effective_from <= ?)');
+    where.push('(effective_to IS NULL OR effective_to >= ?)');
+    params.push(effective_at, effective_at);
+  }
+
+  const clause = where.length ? `WHERE ${where.join(' AND ')}` : '';
+  const database = getDb();
+  const total = database.prepare(`SELECT COUNT(*) AS count FROM road_segments ${clause}`).get(...params).count;
+  const safeLimit = Math.min(Math.max(Number(limit) || 100, 1), 500);
+  const safeOffset = Math.max(Number(offset) || 0, 0);
+  const records = database
+    .prepare(`SELECT * FROM road_segments ${clause} ORDER BY scenario ASC, segment_id ASC LIMIT ? OFFSET ?`)
+    .all(...params, safeLimit, safeOffset);
+
+  return { records, total };
+}
+
+function getAllRoadSegments() {
+  return getDb()
+    .prepare('SELECT * FROM road_segments ORDER BY scenario ASC, segment_id ASC')
+    .all();
+}
+
+function getRoadSegment(id) {
+  return getDb().prepare('SELECT * FROM road_segments WHERE segment_id = ?').get(id) || null;
+}
+
+function saveRoadSegment(item, existing = false) {
+  const now = new Date().toISOString();
+  const database = getDb();
+  const current = existing ? getRoadSegment(item.segment_id) : null;
+  const payload = {
+    name: null,
+    direction: 'bidirectional',
+    scenario: 'baseline',
+    status: 'active',
+    effective_from: null,
+    effective_to: null,
+    source: 'manual',
+    notes: null,
+    is_demo: 0,
+    ...item,
+    updated_at: now,
+  };
+
+  if (existing && current) {
+    database.prepare(`
+      UPDATE road_segments
+      SET name=@name,
+          from_zone=@from_zone,
+          to_zone=@to_zone,
+          direction=@direction,
+          scenario=@scenario,
+          traffic_score=@traffic_score,
+          road_condition_score=@road_condition_score,
+          status=@status,
+          effective_from=@effective_from,
+          effective_to=@effective_to,
+          source=@source,
+          notes=@notes,
+          updated_at=@updated_at
+      WHERE segment_id=@segment_id
+    `).run(payload);
+  } else {
+    database.prepare(`
+      INSERT INTO road_segments (${ROAD_SEGMENT_COLUMNS.join(',')},created_at,updated_at)
+      VALUES (@segment_id,@name,@from_zone,@to_zone,@direction,@scenario,@traffic_score,@road_condition_score,@status,@effective_from,@effective_to,@source,@notes,@is_demo,@created_at,@updated_at)
+    `).run({ ...payload, created_at: now });
+  }
+
+  return getRoadSegment(item.segment_id);
+}
+
+function deleteRoadSegment(id) {
+  return getDb().prepare('DELETE FROM road_segments WHERE segment_id = ?').run(id).changes > 0;
+}
+
+function seedDemoRoadSegments(segments = []) {
+  const database = getDb();
+  const now = new Date().toISOString();
+  let created = 0;
+  let skipped = 0;
+
+  const insertSegment = database.prepare(`
+    INSERT OR IGNORE INTO road_segments (${ROAD_SEGMENT_COLUMNS.join(',')},created_at,updated_at)
+    VALUES (@segment_id,@name,@from_zone,@to_zone,@direction,@scenario,@traffic_score,@road_condition_score,@status,@effective_from,@effective_to,@source,@notes,@is_demo,@created_at,@updated_at)
+  `);
+
+  const insertAll = database.transaction(() => {
+    for (const row of segments) {
+      const payload = {
+        name: null,
+        direction: 'bidirectional',
+        scenario: 'baseline',
+        status: 'active',
+        effective_from: null,
+        effective_to: null,
+        notes: null,
+        ...row,
+        source: 'demo',
+        is_demo: 1,
+        created_at: now,
+        updated_at: now,
+      };
+      if (insertSegment.run(payload).changes) created++;
+      else skipped++;
+    }
+  });
+
+  insertAll();
+  return { created, skipped, failed: 0 };
 }
 function getDashboardStats() {
   const database = getDb(); const one = (sql, ...args) => database.prepare(sql).get(...args).count;
@@ -786,5 +986,6 @@ module.exports = {
   deleteRiderAssignment,
   listDeliveries, getDelivery, saveDelivery, deleteDelivery, updateDeliveryStatus,
   listVehicles, getVehicle, saveVehicle, deleteVehicle, seedDemoData,
+  listRoadSegments, getAllRoadSegments, getRoadSegment, saveRoadSegment, deleteRoadSegment, seedDemoRoadSegments,
   getDashboardStats, getOptimizationInputFromDatabase, listRiders,
 };

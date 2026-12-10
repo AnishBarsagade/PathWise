@@ -1,5 +1,37 @@
+const roadSegmentService = require('../services/roadSegmentService');
+
 function validateOptimizationInput(req, res, next) {
   const body = req.body;
+
+  if (body !== undefined && body !== null && (typeof body !== 'object' || Array.isArray(body))) {
+    return res.status(400).json({
+      error: 'Invalid payload',
+      message: 'Optimization request body must be a JSON object.',
+    });
+  }
+
+  const rawScenario = body && body.scenario !== undefined ? body.scenario : req.query?.scenario;
+  if (rawScenario !== undefined) {
+    try {
+      roadSegmentService.normalizeScenario(rawScenario, { defaultValue: 'baseline' });
+    } catch (err) {
+      return res.status(400).json({
+        error: 'Invalid scenario',
+        message: err.message,
+      });
+    }
+  }
+
+  if (body && body.effective_at !== undefined && body.effective_at !== null && body.effective_at !== '') {
+    try {
+      roadSegmentService.parseEffectiveDate(body.effective_at, 'effective_at');
+    } catch (err) {
+      return res.status(400).json({
+        error: 'Invalid effective_at',
+        message: err.message,
+      });
+    }
+  }
 
   // Empty payload defaults to demo dataset
   if (!body || (typeof body === 'object' && Object.keys(body).length === 0)) {
